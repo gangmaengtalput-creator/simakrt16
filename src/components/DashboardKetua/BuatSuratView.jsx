@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import Image from 'next/image';
 import { getSupabaseClient } from '../../lib/supabaseClient';
+import { createSuratVerificationQr } from '../../lib/suratVerification';
 
 export default function BuatSuratView({
   activeView,
@@ -121,6 +123,17 @@ export default function BuatSuratView({
     
     const formattedUrut = String(nextUrut).padStart(3, '0'); 
     const nomorSuratBaru = `${formattedUrut}/RT.16/RW.04/${romanMonth}/${year}`;
+    const tokenVerifikasi = window.crypto.randomUUID();
+    let verificationQr;
+
+    try {
+      verificationQr = await createSuratVerificationQr(tokenVerifikasi);
+    } catch (qrError) {
+      console.error('Gagal membuat QR verifikasi surat:', qrError);
+      setIsProcessing(false);
+      showModal({ type: 'error', title: 'Gagal Membuat QR', message: 'QR verifikasi surat tidak dapat dibuat. Silakan coba kembali.', confirmText: 'Tutup', onConfirm: closeModal });
+      return;
+    }
 
     const { data: newSuratData, error } = await supabase.from('surat_keterangan').insert([{ 
       nomor_urut: nextUrut, 
@@ -128,6 +141,19 @@ export default function BuatSuratView({
       nik_warga: wargaSurat?.nik, 
       deskripsi: suratFormData.deskripsi, 
       tujuan_surat: suratFormData.tujuan_surat, 
+      status_pbb: suratFormData.pbb,
+      token_verifikasi: tokenVerifikasi,
+      data_pemohon: {
+        nama: wargaSurat?.nama,
+        nik: wargaSurat?.nik,
+        jenis_kelamin: wargaSurat?.jenis_kelamin,
+        tempat_lahir: wargaSurat?.tempat_lahir,
+        tgl_lahir: wargaSurat?.tgl_lahir,
+        agama: wargaSurat?.agama,
+        pekerjaan: wargaSurat?.pekerjaan,
+        alamat: wargaSurat?.alamat,
+        no_kk: wargaSurat?.no_kk,
+      },
       tahun: year 
     }]).select().single();
 
@@ -278,6 +304,11 @@ export default function BuatSuratView({
                   <p style="margin: 0;">${suratFormData.pbb || 'Lunas/Belum Lunas/Tidak Terbit'}</p>
                 </div>
 
+                <div style="margin-top: 12px; text-align: right; page-break-inside: avoid;">
+                  <img src="${verificationQr}" style="width: 76px; height: 76px;" alt="QR verifikasi surat">
+                  <p style="margin: 2px 0 0; font-size: 8pt;">Scan barcode ini untuk cek keaslian surat.</p>
+                </div>
+
               </body>
               </html>
             `;
@@ -307,6 +338,9 @@ export default function BuatSuratView({
         deskripsi: suratFormData.deskripsi, 
         tujuan: suratFormData.tujuan_surat, 
         pbb: suratFormData.pbb, 
+        tahun: year,
+        tokenVerifikasi,
+        verificationQr,
         tanggal: date.toLocaleDateString('id-ID', {day:'numeric', month:'long', year:'numeric'}) 
       }); 
       
@@ -318,6 +352,11 @@ export default function BuatSuratView({
   };
 
   const aksiLihatSurat = async (surat) => {
+    if (!surat?.token_verifikasi) {
+      showModal({ type: 'error', title: 'QR Belum Tersedia', message: 'Jalankan migrasi supabase_migration_surat_verifikasi.sql agar surat ini memiliki QR verifikasi.', confirmText: 'Tutup', onConfirm: closeModal });
+      return;
+    }
+
     let wargaInfo = dataWarga.find(w => String(w?.nik) === String(surat?.nik_warga));
     if (!wargaInfo) {
       const { data } = await supabase.from('master_warga').select('*').eq('nik', surat?.nik_warga).single();
@@ -327,13 +366,25 @@ export default function BuatSuratView({
       showModal({ type: 'warning', title: 'Data Terhapus', message: 'Gagal memuat pratinjau. Data pemohon ini sudah terhapus dari database master.', confirmText: 'Mengerti', onConfirm: closeModal });
       return;
     }
+
+    let verificationQr;
+    try {
+      verificationQr = await createSuratVerificationQr(surat.token_verifikasi);
+    } catch (qrError) {
+      console.error('Gagal membuat QR verifikasi surat:', qrError);
+      showModal({ type: 'error', title: 'Gagal Membuat QR', message: 'QR verifikasi surat tidak dapat dibuat. Silakan coba kembali.', confirmText: 'Tutup', onConfirm: closeModal });
+      return;
+    }
     
     setCetakSurat({ 
       nomorSurat: surat?.nomor_surat, 
+      tokenVerifikasi: surat.token_verifikasi,
+      verificationQr,
       warga: wargaInfo, 
       deskripsi: surat?.deskripsi, 
       tujuan: surat?.tujuan_surat, 
-      pbb: 'Lunas', 
+      pbb: surat?.status_pbb || 'Lunas',
+      tahun: surat?.tahun || new Date(surat?.created_at).getFullYear(),
       tanggal: new Date(surat?.created_at).toLocaleDateString('id-ID', {day:'numeric', month:'long', year:'numeric'}) 
     });
   };
@@ -346,12 +397,15 @@ export default function BuatSuratView({
 
   const simpanEditSurat = async (e) => { 
     e.preventDefault(); setIsProcessing(true); 
-    const { error } = await supabase.from('surat_keterangan').update(editSuratData).eq('id', selectedSurat?.id); 
+    const { error } = await supabase.from('surat_keterangan').update({
+      ...editSuratData,
+      token_verifikasi: window.crypto.randomUUID(),
+    }).eq('id', selectedSurat?.id);
     setIsProcessing(false); 
     if (!error) { 
       setShowSuratModal({ edit: false }); 
       fetchRiwayatSurat(); 
-      showModal({ type: 'success', title: 'Berhasil', message: 'Arsip surat berhasil diperbarui.', confirmText: 'OK', onConfirm: closeModal });
+      showModal({ type: 'success', title: 'Berhasil', message: 'Arsip surat berhasil diperbarui. Cetak ulang surat agar QR verifikasi sesuai dengan perubahan.', confirmText: 'OK', onConfirm: closeModal });
     } 
     else {
       showModal({ type: 'error', title: 'Gagal Edit', message: error.message, confirmText: 'Tutup', onConfirm: closeModal });
@@ -563,7 +617,7 @@ export default function BuatSuratView({
           </div>
 
           <div className="w-full overflow-x-auto bg-gray-100 p-2 sm:p-8 rounded-2xl print:bg-transparent print:p-0 print:overflow-visible flex justify-center items-start">
-            <div className="surat-a4-sheet bg-white shadow-[0_10px_40px_-10px_rgba(0,0,0,0.2)] print:shadow-none font-serif text-black relative w-[210mm] min-w-[210mm] max-w-[210mm] print:w-[210mm] print:min-w-[210mm] print:max-w-[210mm] min-h-[297mm] print:min-h-[297mm] box-border p-[1.5cm_2cm] print:p-[1.5cm_2cm] text-[12pt] print:text-[12pt] leading-[1.2] transform-none scale-100">
+            <div className="surat-a4-sheet bg-white shadow-[0_10px_40px_-10px_rgba(0,0,0,0.2)] print:shadow-none font-serif text-black relative w-[210mm] min-w-[210mm] max-w-[210mm] print:w-[210mm] print:min-w-[210mm] print:max-w-[210mm] min-h-[297mm] print:min-h-[297mm] box-border p-[1.5cm_2cm] print:p-[1.5cm_2cm] text-[12pt] print:text-[12pt] leading-[1.2] transform-none scale-100" style={{ fontFamily: '"Times New Roman", Times, serif' }}>
               <table width="100%" style={{ width: '100%', borderBottom: '3px solid black', marginBottom: '15px', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
                 <tbody>
                   <tr>
@@ -681,9 +735,16 @@ export default function BuatSuratView({
 
               <div style={{ marginTop: '15px' }}>
                 <p style={{ margin: 0 }}>Catatan :</p>
-                <p style={{ margin: 0 }}>PBB Tahun {new Date().getFullYear()}</p>
+                <p style={{ margin: 0 }}>PBB Tahun {cetakSurat?.tahun || new Date().getFullYear()}</p>
                 <p style={{ margin: 0 }}>{cetakSurat?.pbb || 'Lunas/Belum Lunas/Tidak Terbit'}</p>
               </div>
+
+              {cetakSurat?.verificationQr && (
+                <div style={{ position: 'absolute', right: '2cm', bottom: '1.5cm', width: '3cm', textAlign: 'center', lineHeight: 1.1 }}>
+                  <Image src={cetakSurat.verificationQr} alt="QR verifikasi surat" width={76} height={76} unoptimized style={{ display: 'block', margin: '0 auto' }} />
+                  <p style={{ margin: '2px 0 0', fontSize: '7pt' }}>Scan barcode ini untuk cek keaslian surat.</p>
+                </div>
+              )}
 
             </div>
           </div>

@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import Image from 'next/image';
 import { getSupabaseClient } from '../../lib/supabaseClient';
+import { createSuratVerificationQr } from '../../lib/suratVerification';
 
 export default function PermintaanSuratView({ 
   wargaAktif, 
@@ -103,13 +105,28 @@ export default function PermintaanSuratView({
       return showModal({ type: 'warning', title: 'Dokumen Tidak Ditemukan', message: 'Surat ini kemungkinan besar sudah dihapus dari arsip oleh Ketua RT. Silakan buat permintaan baru jika diperlukan.', confirmText: 'Mengerti' });
     }
 
+    if (!suratData.token_verifikasi) {
+      return showModal({ type: 'error', title: 'QR Belum Tersedia', message: 'Jalankan migrasi supabase_migration_surat_verifikasi.sql agar surat ini memiliki QR verifikasi.', confirmText: 'Tutup' });
+    }
+
+    let verificationQr;
+    try {
+      verificationQr = await createSuratVerificationQr(suratData.token_verifikasi);
+    } catch (qrError) {
+      console.error('Gagal membuat QR verifikasi surat:', qrError);
+      return showModal({ type: 'error', title: 'Gagal Membuat QR', message: 'QR verifikasi surat tidak dapat dibuat. Silakan coba kembali.', confirmText: 'Tutup' });
+    }
+
     // Set data cetak dengan format yang sama dengan dashboard RT
     setCetakSurat({ 
       nomorSurat: suratData.nomor_surat, 
+      tokenVerifikasi: suratData.token_verifikasi,
+      verificationQr,
       warga: wargaAktif, 
       deskripsi: suratData.deskripsi, 
       tujuan: suratData.tujuan_surat, 
-      pbb: 'Lunas', 
+      pbb: suratData.status_pbb || 'Lunas',
+      tahun: suratData.tahun || new Date(suratData.created_at).getFullYear(),
       tanggal: new Date(suratData.created_at).toLocaleDateString('id-ID', {day:'numeric', month:'long', year:'numeric'}) 
     });
   };
@@ -242,7 +259,7 @@ export default function PermintaanSuratView({
 
           <div className="w-full overflow-x-auto bg-gray-100 p-2 sm:p-8 rounded-2xl print:bg-white print:p-0 print:overflow-visible flex justify-center items-start">
             {/* Kertas A4 100% (geser horizontal di HP); cetak tetap ukuran A4 penuh */}
-            <div className="surat-a4-sheet bg-white shadow-[0_10px_40px_-10px_rgba(0,0,0,0.2)] print:shadow-none font-serif text-[12pt] print:text-[12pt] leading-snug print:leading-snug text-justify text-black relative w-[210mm] min-w-[210mm] max-w-[210mm] print:w-[210mm] print:min-w-[210mm] print:max-w-[210mm] min-h-[297mm] print:min-h-[297mm] p-[1.5cm_2cm] print:p-[1.5cm_2cm] box-border transform-none scale-100">
+            <div className="surat-a4-sheet bg-white shadow-[0_10px_40px_-10px_rgba(0,0,0,0.2)] print:shadow-none font-serif text-[12pt] print:text-[12pt] leading-snug print:leading-snug text-justify text-black relative w-[210mm] min-w-[210mm] max-w-[210mm] print:w-[210mm] print:min-w-[210mm] print:max-w-[210mm] min-h-[297mm] print:min-h-[297mm] p-[1.5cm_2cm] print:p-[1.5cm_2cm] box-border transform-none scale-100" style={{ fontFamily: '"Times New Roman", Times, serif' }}>
               
               {/* --- KOP SURAT --- */}
               <table className="w-full border-b-[3px] border-black mb-4" style={{ tableLayout: 'fixed', borderCollapse: 'collapse' }}>
@@ -324,8 +341,15 @@ export default function PermintaanSuratView({
               {/* --- CATATAN PBB --- */}
               <div className="mt-6 text-xs sm:text-[11pt] print:text-[11pt] leading-tight break-inside-avoid text-left relative z-10">
                 <p className="font-bold">Catatan :</p>
-                <p>PBB Tahun {new Date().getFullYear()} : <span className="font-bold">{cetakSurat?.pbb || 'Lunas'}</span></p>
+                <p>PBB Tahun {cetakSurat?.tahun || new Date().getFullYear()} : <span className="font-bold">{cetakSurat?.pbb || 'Lunas'}</span></p>
               </div>
+
+              {cetakSurat?.verificationQr && (
+                <div style={{ position: 'absolute', right: '2cm', bottom: '1.5cm', width: '3cm', textAlign: 'center', lineHeight: 1.1 }}>
+                  <Image src={cetakSurat.verificationQr} alt="QR verifikasi surat" width={76} height={76} unoptimized style={{ display: 'block', margin: '0 auto' }} />
+                  <p style={{ margin: '2px 0 0', fontSize: '7pt' }}>Scan barcode ini untuk cek keaslian surat.</p>
+                </div>
+              )}
             </div>
           </div>
         </div>

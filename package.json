@@ -17,6 +17,7 @@
     "next": "16.2.3",
     "nodemailer": "^8.0.5",
     "puppeteer": "^24.41.0",
+    "qrcode": "^1.5.4",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "sweetalert2": "^11.26.24"
