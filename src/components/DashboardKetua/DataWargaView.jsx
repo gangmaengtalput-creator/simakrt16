@@ -1388,8 +1388,8 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
             .house-print-page { box-sizing: border-box; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 8mm 12mm; display: flex; flex-direction: column; font-family: Arial, sans-serif; color: #111827; }
             .house-print-title { margin: 0 0 4mm; text-align: center; font-size: 17pt; font-weight: 700; }
             .house-print-photos { display: grid; gap: 2mm; }
-            .house-print-photo { position: relative; height: 66mm; margin: 0; overflow: hidden; background: #f3f4f6; break-inside: avoid; }
-            .house-print-photo img { width: 100%; height: 100%; object-fit: contain; }
+            .house-print-photo { position: relative; width: fit-content; max-width: 100%; max-height: 66mm; margin: 0 auto; overflow: hidden; background: #f3f4f6; break-inside: avoid; }
+            .house-print-photo img { display: block; width: auto; height: auto; max-width: 100%; max-height: 66mm; object-fit: contain; }
             .house-print-stamp { position: absolute; right: 0; bottom: 0; left: 0; padding: 2mm 3mm; background: rgb(0 0 0 / 72%); color: #fff; font-size: 8pt; line-height: 1.25; }
             .house-print-stamp a { overflow-wrap: anywhere; }
             .house-print-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 8mm; margin-top: auto; padding-top: 5mm; break-inside: avoid; }
