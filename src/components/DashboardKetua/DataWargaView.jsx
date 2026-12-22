@@ -1383,11 +1383,10 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
             .house-print-page { box-sizing: border-box; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 8mm 12mm; display: flex; flex-direction: column; font-family: Arial, sans-serif; color: #111827; background: transparent !important; }
             .house-print-title { margin: 0 0 4mm; text-align: center; font-size: 17pt; font-weight: 700; }
             .house-print-photos { display: grid; gap: 2mm; }
-            .house-print-photo { position: relative; width: 186mm; height: 74mm; margin: 0 auto; overflow: hidden; background: transparent; break-inside: avoid; }
-            .house-print-photo > img { display: block; width: 186mm; height: 74mm; margin: 0 auto; object-fit: contain; background: transparent; }
-            .house-print-stamp { position: absolute; left: 50%; bottom: 2mm; transform: translateX(-50%); display: flex; align-items: flex-start; justify-content: center; gap: 1.2mm; width: 112mm; max-width: calc(100% - 4mm); padding: 1mm 1.5mm; border-radius: 0; background: transparent; color: #111827; font-size: 6.5pt; line-height: 1.18; text-align: center; text-shadow: 0 0 1mm #fff, 0 0 1mm #fff; }
-            .house-print-map-pin { flex: 0 0 3.5mm; width: 3.5mm; height: 3.5mm; margin-top: 0.2mm; display: inline-flex; align-items: center; justify-content: center; }
-            .house-print-map-pin svg { width: 3.5mm; height: 3.5mm; display: block; }
+            .house-print-photo { position: relative; width: fit-content; max-width: 186mm; margin: 0 auto; overflow: hidden; background: transparent; break-inside: avoid; }
+            .house-print-photo > img { display: block; width: auto; height: auto; max-width: 186mm; max-height: 74mm; margin: 0 auto; object-fit: contain; background: transparent; }
+            .house-print-stamp { position: absolute; left: 50%; bottom: 2mm; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; gap: 1.5mm; width: 145mm; max-width: calc(100% - 4mm); padding: 1mm; background: transparent; color: #fff; font-size: 6.5pt; line-height: 1.18; text-align: center; text-shadow: 0 0 0.8mm #000, 0 0 1.5mm #000; }
+            .house-print-map-preview { flex: 0 0 12mm; width: 12mm; height: 9mm; display: block; }
             .house-print-stamp-content { min-width: 0; }
             .house-print-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 8mm; margin-top: auto; padding-top: 5mm; break-inside: avoid; }
             .house-print-signature { width: 42mm; height: 24mm; object-fit: contain; }
@@ -1402,10 +1401,15 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
               <figure className="house-print-photo" key={field}>
                 <img src={housePrint.warga[field]} alt={label} />
                 <figcaption className="house-print-stamp">
-                  <span className="house-print-map-pin" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M12 22C12 22 19 14.6 19 9.2C19 5.23 15.866 2 12 2C8.134 2 5 5.23 5 9.2C5 14.6 12 22 12 22Z" fill="#dc2626"/>
-                      <circle cx="12" cy="9" r="3" fill="#fff"/>
+                  <span className="house-print-map-preview" aria-hidden="true">
+                    <svg viewBox="0 0 72 54" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M-3 43L20 27L42 34L75 11" stroke="#1f2937" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round"/>
+                      <path d="M-3 43L20 27L42 34L75 11" stroke="#d1d5db" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round"/>
+                      <path d="M8 -4L19 15L14 29M51 58L43 39L52 22" stroke="#1f2937" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round"/>
+                      <path d="M8 -4L19 15L14 29M51 58L43 39L52 22" stroke="#9ca3af" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
+                      <path d="M28 0L32 10M57 39L67 45" stroke="#6b7280" strokeWidth="3" strokeLinecap="round"/>
+                      <path d="M36 8C30.5 8 26 12.5 26 18C26 25.5 36 36 36 36C36 36 46 25.5 46 18C46 12.5 41.5 8 36 8Z" fill="#dc2626" stroke="#fff" strokeWidth="2"/>
+                      <circle cx="36" cy="18" r="3.5" fill="#fff"/>
                     </svg>
                   </span>
                   <span className="house-print-stamp-content">
