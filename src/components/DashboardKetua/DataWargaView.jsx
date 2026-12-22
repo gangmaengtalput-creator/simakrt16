@@ -176,41 +176,45 @@ const PersonalDocumentsEditor = ({ values, files, onFileChange, onUploadDocument
 };
 
 const PersonalDocumentPreview = ({ label, filePath, supabase }) => {
-  const [urls, setUrls] = useState(null);
-  const [error, setError] = useState('');
+  const [preview, setPreview] = useState({ filePath: null, urls: null, error: '' });
 
   useEffect(() => {
     let active = true;
-    if (!filePath) {
-      setUrls(null);
-      setError('');
-      return () => { active = false; };
-    }
+    if (!filePath) return () => { active = false; };
     Promise.all([
       supabase.storage.from('dokumen-warga').createSignedUrl(filePath, 60),
       supabase.storage.from('dokumen-warga').createSignedUrl(filePath, 60, { download: true }),
     ]).then(([viewResult, downloadResult]) => {
       if (!active) return;
       if (viewResult.error || downloadResult.error) {
-        setError(viewResult.error?.message || downloadResult.error?.message || 'Dokumen tidak dapat dibuka.');
+        setPreview({
+          filePath,
+          urls: null,
+          error: viewResult.error?.message || downloadResult.error?.message || 'Dokumen tidak dapat dibuka.',
+        });
         return;
       }
-      setUrls({ view: viewResult.data.signedUrl, download: downloadResult.data.signedUrl });
+      setPreview({
+        filePath,
+        urls: { view: viewResult.data.signedUrl, download: downloadResult.data.signedUrl },
+        error: '',
+      });
     });
     return () => { active = false; };
   }, [filePath, supabase]);
 
+  const currentPreview = preview.filePath === filePath ? preview : null;
   const isPdf = filePath?.toLowerCase().endsWith('.pdf');
   return (
     <div className="bg-white p-4 rounded-xl border border-sky-100 min-w-0">
       <p className="font-bold text-gray-700 mb-2">{label}</p>
       {!filePath && <div className="h-28 rounded-lg bg-gray-50 flex items-center justify-center text-xs text-gray-400">Belum diunggah</div>}
-      {filePath && !urls && !error && <div className="h-28 rounded-lg bg-gray-50 flex items-center justify-center text-xs text-gray-400">Memuat dokumen...</div>}
-      {error && <div className="h-28 rounded-lg bg-red-50 flex items-center justify-center text-xs text-red-600">{error}</div>}
-      {urls && (isPdf
-        ? <a href={urls.view} target="_blank" rel="noreferrer" className="h-28 rounded-lg bg-gray-50 flex items-center justify-center text-sm font-bold text-sky-700">Buka PDF</a>
-        : <a href={urls.view} target="_blank" rel="noreferrer"><img src={urls.view} alt={label} className="w-full h-28 object-contain rounded-lg bg-gray-50" /></a>)}
-      {urls && <a href={urls.download} className="inline-block mt-2 text-xs font-bold text-sky-700">Unduh</a>}
+      {filePath && !currentPreview?.urls && !currentPreview?.error && <div className="h-28 rounded-lg bg-gray-50 flex items-center justify-center text-xs text-gray-400">Memuat dokumen...</div>}
+      {currentPreview?.error && <div className="h-28 rounded-lg bg-red-50 flex items-center justify-center text-xs text-red-600">{currentPreview.error}</div>}
+      {currentPreview?.urls && (isPdf
+        ? <a href={currentPreview.urls.view} target="_blank" rel="noreferrer" className="h-28 rounded-lg bg-gray-50 flex items-center justify-center text-sm font-bold text-sky-700">Buka PDF</a>
+        : <a href={currentPreview.urls.view} target="_blank" rel="noreferrer"><img src={currentPreview.urls.view} alt={label} className="w-full h-28 object-contain rounded-lg bg-gray-50" /></a>)}
+      {currentPreview?.urls && <a href={currentPreview.urls.download} className="inline-block mt-2 text-xs font-bold text-sky-700">Unduh</a>}
     </div>
   );
 };
@@ -641,7 +645,8 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
       }
 
       const uploadedPhotos = await uploadPhotos(newNik);
-      const { nik, ...dataToUpdate } = { ...formData, ...uploadedPhotos };
+      const dataToUpdate = { ...formData, ...uploadedPhotos };
+      delete dataToUpdate.nik;
       if (newNik !== oldNik) {
         const { error: nikError } = await supabase.rpc('update_warga_nik', {
           p_old_nik: oldNik,
@@ -1108,7 +1113,7 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
                       <svg className="w-16 h-16 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
                     </div>
                     <h3 className="text-xs font-black text-red-600 mb-2 tracking-widest">ALASAN MUTASI / PINDAH</h3>
-                    <p className="font-bold text-red-800 text-base italic relative z-10">"{selectedWarga.alasan_hapus}"</p>
+                    <p className="font-bold text-red-800 text-base italic relative z-10">&quot;{selectedWarga.alasan_hapus}&quot;</p>
                     <p className="text-xs text-red-700 mt-2">Tanggal keluar: {selectedWarga.tanggal_keluar ? new Date(`${selectedWarga.tanggal_keluar}T00:00:00`).toLocaleDateString('id-ID') : '-'}</p>
                   </div>
                 )}
