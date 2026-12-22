@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
+import { getMapCoordinates, isGoogleMapsUrl } from '../../lib/googleMaps';
 import { getSupabaseClient } from '../../lib/supabaseClient';
 
 // --- Konstanta Label Etnis (Sama dengan Laporan Triwulan) ---
@@ -24,34 +25,6 @@ const HOUSE_CONDITION_PHOTOS = [
   { field: 'foto_ruang_tamu', label: 'Foto Ruang Tamu' },
   { field: 'foto_kamar_mandi', label: 'Foto Kamar Mandi' },
 ];
-
-const getMapCoordinates = (url) => {
-  const googleCoordinates = url.href.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
-  const candidates = [
-    googleCoordinates ? `${googleCoordinates[1]},${googleCoordinates[2]}` : null,
-    url.searchParams.get('q'),
-    url.searchParams.get('query'),
-    url.searchParams.get('ll'),
-    url.searchParams.get('center'),
-    url.searchParams.get('mlat') && url.searchParams.get('mlon')
-      ? `${url.searchParams.get('mlat')},${url.searchParams.get('mlon')}`
-      : null,
-    url.href,
-  ];
-
-  for (const candidate of candidates) {
-    const match = candidate?.match(/(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)/);
-    if (!match) continue;
-
-    const latitude = Number(match[1]);
-    const longitude = Number(match[2]);
-    if (Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180) {
-      return { latitude, longitude };
-    }
-  }
-
-  return null;
-};
 
 const MARITAL_DOCUMENTS = {
   menikah: { field: 'dokumen_buku_nikah', label: 'Buku Nikah' },
@@ -304,6 +277,7 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
   const [housePrint, setHousePrint] = useState(null);
   const [housePrintRequest, setHousePrintRequest] = useState(null);
   const [houseMapsLink, setHouseMapsLink] = useState('');
+  const [isResolvingMapsLink, setIsResolvingMapsLink] = useState(false);
   const [isPreparingHousePrint, setIsPreparingHousePrint] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [photoFiles, setPhotoFiles] = useState({});
@@ -752,7 +726,7 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
     setHousePrintRequest(warga);
   };
 
-  const submitHousePrintRequest = (event) => {
+  const submitHousePrintRequest = async (event) => {
     event.preventDefault();
     let mapsUrl;
     try {
@@ -767,9 +741,28 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
       return;
     }
 
-    const coordinates = getMapCoordinates(mapsUrl);
+    let coordinates = getMapCoordinates(mapsUrl);
+    if (!coordinates && isGoogleMapsUrl(mapsUrl)) {
+      setIsResolvingMapsLink(true);
+      try {
+        const response = await fetch('/api/maps/resolve', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: mapsUrl.href }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Titik lokasi dari tautan tidak dapat ditemukan.');
+        coordinates = result.coordinates;
+      } catch (error) {
+        showAlert('Gagal Membaca Tautan Maps', error.message || 'Titik lokasi dari tautan tidak dapat ditemukan.', 'warning');
+        return;
+      } finally {
+        setIsResolvingMapsLink(false);
+      }
+    }
+
     if (!coordinates) {
-      showAlert('Koordinat Tidak Ditemukan', 'Tautan Maps harus memuat titik koordinat, misalnya https://maps.google.com/?q=-2.98,104.76.', 'warning');
+      showAlert('Koordinat Tidak Ditemukan', 'Tautan Maps harus memuat titik pin lokasi atau berupa tautan pendek Google Maps yang dapat dibuka.', 'warning');
       return;
     }
 
@@ -1346,6 +1339,7 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
                 required
                 maxLength={2048}
                 autoFocus
+                disabled={isResolvingMapsLink}
                 value={houseMapsLink}
                 onChange={(event) => setHouseMapsLink(event.target.value)}
                 placeholder="https://maps.google.com/?q=..."
@@ -1353,8 +1347,8 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
               />
             </div>
             <div className="bg-gray-50 p-5 flex flex-col-reverse sm:flex-row justify-end gap-3 border-t">
-              <button type="button" onClick={() => setHousePrintRequest(null)} className="w-full sm:w-auto px-6 py-3 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-xl font-bold text-sm">Batal</button>
-              <button type="submit" className="w-full sm:w-auto px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm shadow-md">Lanjutkan Cetak</button>
+              <button type="button" onClick={() => setHousePrintRequest(null)} disabled={isResolvingMapsLink} className="w-full sm:w-auto px-6 py-3 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-xl font-bold text-sm disabled:opacity-50">Batal</button>
+              <button type="submit" disabled={isResolvingMapsLink} className="w-full sm:w-auto px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm shadow-md disabled:opacity-50">{isResolvingMapsLink ? 'Mencari Titik...' : 'Lanjutkan Cetak'}</button>
             </div>
           </form>
         </div>
