@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
-import { getMapCoordinates, isGoogleMapsUrl } from '../../lib/googleMaps';
+import { getMapCoordinates, getOpenStreetMapTileGrid, isGoogleMapsUrl } from '../../lib/googleMaps';
 import { getSupabaseClient } from '../../lib/supabaseClient';
 
 // --- Konstanta Label Etnis (Sama dengan Laporan Triwulan) ---
@@ -25,6 +25,11 @@ const HOUSE_CONDITION_PHOTOS = [
   { field: 'foto_ruang_tamu', label: 'Foto Ruang Tamu' },
   { field: 'foto_kamar_mandi', label: 'Foto Kamar Mandi' },
 ];
+
+const HOUSE_MAP_PREVIEW_WIDTH_PX = (10 * 96) / 25.4;
+const HOUSE_MAP_PREVIEW_HEIGHT_PX = (7.5 * 96) / 25.4;
+const HOUSE_MAP_TILE_SCALE = HOUSE_MAP_PREVIEW_WIDTH_PX / 240;
+const HOUSE_MAP_TILE_SIZE_PX = 256 * HOUSE_MAP_TILE_SCALE;
 
 const MARITAL_DOCUMENTS = {
   menikah: { field: 'dokumen_buku_nikah', label: 'Buku Nikah' },
@@ -786,12 +791,7 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
         width: 180,
       });
       const { latitude, longitude } = coordinates;
-      const mapThumbnail = new URL('https://staticmap.openstreetmap.de/staticmap.php');
-      mapThumbnail.searchParams.set('center', `${latitude},${longitude}`);
-      mapThumbnail.searchParams.set('zoom', '17');
-      mapThumbnail.searchParams.set('size', '240x180');
-      mapThumbnail.searchParams.set('maptype', 'mapnik');
-      mapThumbnail.searchParams.set('markers', `${latitude},${longitude},red-pushpin`);
+      const mapThumbnail = getOpenStreetMapTileGrid(latitude, longitude);
       const now = new Date();
 
       setHousePrint({
@@ -1408,7 +1408,9 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
             .house-print-photo { position: relative; width: fit-content; max-width: 186mm; margin: 0 auto; overflow: hidden; background: transparent; break-inside: avoid; }
             .house-print-photo > img { display: block; width: auto; height: auto; max-width: 186mm; max-height: 52mm; margin: 0 auto; object-fit: contain; background: transparent; }
             .house-print-stamp { position: absolute; right: 2mm; bottom: 1.5mm; display: flex; align-items: center; justify-content: flex-end; gap: 1mm; width: 145mm; max-width: calc(100% - 4mm); padding: 0.5mm; background: transparent; color: #fff; font-size: 5pt; line-height: 1.12; text-align: left; text-shadow: 0 0 0.8mm #000, 0 0 1.5mm #000; }
-            .house-print-map-preview { flex: 0 0 10mm; width: 10mm; height: 7.5mm; display: block; object-fit: cover; }
+            .house-print-map-preview { position: relative; flex: 0 0 10mm; width: 10mm; height: 7.5mm; display: block; overflow: hidden; background: #e5e7eb; }
+            .house-print-map-tile { position: absolute; width: ${HOUSE_MAP_TILE_SIZE_PX}px; height: ${HOUSE_MAP_TILE_SIZE_PX}px; max-width: none; }
+            .house-print-map-marker { position: absolute; left: 50%; top: 50%; width: 2mm; height: 2mm; transform: translate(-50%, -50%); border: 0.5mm solid #fff; border-radius: 50%; background: #dc2626; box-shadow: 0 0 0.5mm #000; }
             .house-print-stamp-content { min-width: 0; flex: 1; text-align: left; }
             .house-print-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 8mm; margin-top: auto; padding-top: 5mm; break-inside: avoid; }
             .house-print-signature { width: 42mm; height: 24mm; object-fit: contain; }
@@ -1426,10 +1428,27 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
                   <span className="house-print-stamp-content">
                     <div>{housePrint.warga.alamat || '-'}, RT.16 RW.04</div>
                     <div>Kelurahan Talangputri, Kecamatan Plaju, Kota Palembang</div>
-                    <div>{housePrint.coordinateSource === 'map-center' ? 'Pusat Peta' : 'Titik Lokasi'}: {housePrint.coordinates}</div>
+                    <div>
+                      {housePrint.coordinateSource === 'map-center' ? 'Pusat Peta' : 'Titik Lokasi'}: {housePrint.coordinates} ·{' '}
+                      <a href="https://www.openstreetmap.org/copyright" className="underline">© OpenStreetMap contributors</a>
+                    </div>
                     <div>{housePrint.date} | {housePrint.time}</div>
                   </span>
-                  <img className="house-print-map-preview" src={housePrint.mapThumbnail} alt={`Peta lokasi ${housePrint.coordinates}`} />
+                  <span className="house-print-map-preview" aria-hidden="true">
+                    {housePrint.mapThumbnail.tiles.map((tile) => (
+                      <img
+                        key={tile.url}
+                        className="house-print-map-tile"
+                        src={tile.url}
+                        alt=""
+                        style={{
+                          left: `${HOUSE_MAP_PREVIEW_WIDTH_PX / 2 - housePrint.mapThumbnail.pixelX * HOUSE_MAP_TILE_SCALE + tile.offsetX * HOUSE_MAP_TILE_SIZE_PX}px`,
+                          top: `${HOUSE_MAP_PREVIEW_HEIGHT_PX / 2 - housePrint.mapThumbnail.pixelY * HOUSE_MAP_TILE_SCALE + tile.offsetY * HOUSE_MAP_TILE_SIZE_PX}px`,
+                        }}
+                      />
+                    ))}
+                    <span className="house-print-map-marker" />
+                  </span>
                 </figcaption>
               </figure>
             ))}

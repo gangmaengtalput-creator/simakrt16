@@ -44,3 +44,34 @@ export const getMapCoordinates = (url) => {
 
   return null;
 };
+
+export const getOpenStreetMapTileGrid = (latitude, longitude, zoom = 17) => {
+  const tileCount = 2 ** zoom;
+  const clampedLatitude = Math.max(-85.05112878, Math.min(85.05112878, latitude));
+  const latitudeRadians = (clampedLatitude * Math.PI) / 180;
+  const mapX = ((longitude + 180) / 360) * tileCount;
+  const mapY = ((1 - Math.asinh(Math.tan(latitudeRadians)) / Math.PI) / 2) * tileCount;
+  const tileX = Math.floor(mapX);
+  const tileY = Math.floor(mapY);
+  const tiles = [];
+
+  for (let offsetY = -1; offsetY <= 1; offsetY += 1) {
+    const y = tileY + offsetY;
+    if (y < 0 || y >= tileCount) continue;
+
+    for (let offsetX = -1; offsetX <= 1; offsetX += 1) {
+      const x = ((tileX + offsetX) % tileCount + tileCount) % tileCount;
+      tiles.push({
+        url: `https://tile.openstreetmap.org/${zoom}/${x}/${y}.png`,
+        offsetX,
+        offsetY,
+      });
+    }
+  }
+
+  return {
+    tiles,
+    pixelX: (mapX - tileX) * 256,
+    pixelY: (mapY - tileY) * 256,
+  };
+};
