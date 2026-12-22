@@ -731,8 +731,7 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
     setHousePrintRequest(warga);
   };
 
-  const submitHousePrintRequest = async (event) => {
-    event.preventDefault();
+  const submitHousePrintRequest = async () => {
     let mapsUrl;
     try {
       mapsUrl = new URL(houseMapsLink.trim());
@@ -1329,29 +1328,34 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
       {/* ========================================== */}
       {housePrintRequest && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <form onSubmit={submitHousePrintRequest} className="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden">
+          <div role="group" aria-labelledby="house-maps-title" className="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden">
             <div className="p-6 sm:p-8">
-              <h3 className="text-xl font-black text-gray-900 mb-2">Tautan Lokasi Rumah</h3>
+              <h3 id="house-maps-title" className="text-xl font-black text-gray-900 mb-2">Tautan Lokasi Rumah</h3>
               <p className="text-sm text-gray-600 mb-5">Tempel tautan Google Maps yang menandai lokasi rumah. Koordinat pin dipakai jika tersedia; jika tidak, pusat peta menjadi patokan thumbnail dan stempel.</p>
               <label htmlFor="house-maps-link" className="block text-sm font-bold text-gray-700 mb-2">Link Google Maps <span className="text-red-500">*</span></label>
               <input
                 id="house-maps-link"
                 type="url"
-                required
                 maxLength={2048}
                 autoFocus
                 disabled={isResolvingMapsLink}
                 value={houseMapsLink}
                 onChange={(event) => setHouseMapsLink(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    if (!isResolvingMapsLink) void submitHousePrintRequest();
+                  }
+                }}
                 placeholder="https://maps.google.com/?q=..."
                 className="w-full border border-gray-300 p-3 rounded-xl bg-gray-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none"
               />
             </div>
             <div className="bg-gray-50 p-5 flex flex-col-reverse sm:flex-row justify-end gap-3 border-t">
               <button type="button" onClick={() => setHousePrintRequest(null)} disabled={isResolvingMapsLink} className="w-full sm:w-auto px-6 py-3 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-xl font-bold text-sm disabled:opacity-50">Batal</button>
-              <button type="submit" disabled={isResolvingMapsLink} className="w-full sm:w-auto px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm shadow-md disabled:opacity-50">{isResolvingMapsLink ? 'Mencari Titik...' : 'Lanjutkan Cetak'}</button>
+              <button type="button" onClick={() => void submitHousePrintRequest()} disabled={isResolvingMapsLink} className="w-full sm:w-auto px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm shadow-md disabled:opacity-50">{isResolvingMapsLink ? 'Mencari Titik...' : 'Lanjutkan Cetak'}</button>
             </div>
-          </form>
+          </div>
         </div>
       )}
       {alertModal.isOpen && (
