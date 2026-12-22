@@ -66,7 +66,9 @@ export async function POST(request) {
 
     if (response.status < 300) {
       await response.body?.cancel();
-      return Response.json({ error: 'Tautan berhasil dibuka, tetapi titik koordinat tidak tersedia.' }, { status: 422 });
+      return Response.json({
+        error: 'Tautan ini tidak menyertakan koordinat yang dapat dibaca. Gunakan tautan panjang Google Maps yang memuat koordinat pin atau pusat peta.',
+      }, { status: 422 });
     }
 
     const location = response.headers.get('location');
