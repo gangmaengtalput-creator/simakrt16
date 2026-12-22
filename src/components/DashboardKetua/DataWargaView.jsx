@@ -766,17 +766,18 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
         margin: 1,
         width: 180,
       });
+      const mapsQr = await QRCode.toDataURL(mapsLink, {
+        errorCorrectionLevel: 'M',
+        margin: 1,
+        width: 120,
+      });
       const now = new Date();
-      const address = [
-        warga.alamat,
-        'RT.16 RW.04 Kelurahan Talangputri, Kecamatan Plaju, Kota Palembang',
-      ].filter(Boolean).join(', ');
 
       setHousePrint({
         warga,
         photos: HOUSE_CONDITION_PHOTOS,
         verificationQr,
-        address,
+        mapsQr,
         coordinates: `${position.coords.latitude.toFixed(6)}, ${position.coords.longitude.toFixed(6)}`,
         mapsLink,
         date: now.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
@@ -1390,8 +1391,9 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
             .house-print-photos { display: grid; gap: 2mm; }
             .house-print-photo { position: relative; width: fit-content; max-width: 100%; max-height: 66mm; margin: 0 auto; overflow: hidden; background: #f3f4f6; break-inside: avoid; }
             .house-print-photo img { display: block; width: auto; height: auto; max-width: 100%; max-height: 66mm; object-fit: contain; }
-            .house-print-stamp { position: absolute; right: 0; bottom: 0; left: 0; padding: 2mm 3mm; background: rgb(0 0 0 / 72%); color: #fff; font-size: 8pt; line-height: 1.25; }
-            .house-print-stamp a { overflow-wrap: anywhere; }
+            .house-print-stamp { position: absolute; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: space-between; gap: 2mm; padding: 1.5mm 2mm; background: rgb(0 0 0 / 72%); color: #fff; font-size: 7pt; line-height: 1.2; }
+            .house-print-stamp-content { min-width: 0; }
+            .house-print-map-qr { flex: 0 0 11mm; width: 11mm; height: 11mm; object-fit: contain; background: #fff; }
             .house-print-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 8mm; margin-top: auto; padding-top: 5mm; break-inside: avoid; }
             .house-print-signature { width: 42mm; height: 24mm; object-fit: contain; }
             .house-print-signature-block { min-width: 55mm; text-align: center; }
@@ -1405,11 +1407,12 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
               <figure className="house-print-photo" key={field}>
                 <img src={housePrint.warga[field]} alt={label} />
                 <figcaption className="house-print-stamp">
-                  <div><strong>{label}</strong></div>
-                  <div>Koordinat Maps: {housePrint.coordinates}</div>
-                  <div>Tautan Maps: <a href={housePrint.mapsLink} className="underline">{housePrint.mapsLink}</a></div>
-                  <div>Tanggal: {housePrint.date} | Waktu: {housePrint.time}</div>
-                  <div>Alamat: {housePrint.address}</div>
+                  <div className="house-print-stamp-content">
+                    <div><strong>{label}</strong></div>
+                    <div>Koordinat GPS: {housePrint.coordinates}</div>
+                    <div>{housePrint.date} | {housePrint.time} · <a href={housePrint.mapsLink} className="underline">Buka Maps</a></div>
+                  </div>
+                  <img className="house-print-map-qr" src={housePrint.mapsQr} alt={`QR lokasi ${label}`} />
                 </figcaption>
               </figure>
             ))}
