@@ -11,23 +11,34 @@ export const isGoogleMapsUrl = (url) => {
 
 export const getMapCoordinates = (url) => {
   const googleCoordinates = url.href.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+  const mapCenter = url.href.match(/@(-?\d{1,2}(?:\.\d+)?),\s*(-?\d{1,3}(?:\.\d+)?)/);
   const candidates = [
-    googleCoordinates ? `${googleCoordinates[1]},${googleCoordinates[2]}` : null,
-    url.searchParams.get('q'),
-    url.searchParams.get('query'),
-    url.searchParams.get('mlat') && url.searchParams.get('mlon')
-      ? `${url.searchParams.get('mlat')},${url.searchParams.get('mlon')}`
-      : null,
+    {
+      value: googleCoordinates ? `${googleCoordinates[1]},${googleCoordinates[2]}` : null,
+      source: 'pin',
+    },
+    { value: url.searchParams.get('q'), source: 'pin' },
+    { value: url.searchParams.get('query'), source: 'pin' },
+    {
+      value: url.searchParams.get('mlat') && url.searchParams.get('mlon')
+        ? `${url.searchParams.get('mlat')},${url.searchParams.get('mlon')}`
+        : null,
+      source: 'pin',
+    },
+    {
+      value: mapCenter ? `${mapCenter[1]},${mapCenter[2]}` : url.searchParams.get('center'),
+      source: 'map-center',
+    },
   ];
 
   for (const candidate of candidates) {
-    const match = candidate?.match(/(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)/);
+    const match = candidate.value?.match(/(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)/);
     if (!match) continue;
 
     const latitude = Number(match[1]);
     const longitude = Number(match[2]);
     if (Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180) {
-      return { latitude, longitude };
+      return { latitude, longitude, source: candidate.source };
     }
   }
 

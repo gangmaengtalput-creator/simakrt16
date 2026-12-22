@@ -55,9 +55,18 @@ export async function POST(request) {
       return Response.json({ error: 'Tautan Google Maps tidak dapat dibuka. Periksa tautan dan koneksi internet.' }, { status: 502 });
     }
 
-    if (response.status < 300 || response.status >= 400) {
+    if (response.status >= 400) {
       await response.body?.cancel();
-      return Response.json({ error: 'Titik lokasi tidak ditemukan dalam tautan Google Maps.' }, { status: 422 });
+      return Response.json({
+        error: response.status === 404
+          ? 'Tautan Google Maps sudah tidak tersedia.'
+          : 'Google Maps menolak akses ke tautan ini. Pastikan tautan dapat dibuka publik.',
+      }, { status: response.status === 404 ? 404 : 502 });
+    }
+
+    if (response.status < 300) {
+      await response.body?.cancel();
+      return Response.json({ error: 'Tautan berhasil dibuka, tetapi titik koordinat tidak tersedia.' }, { status: 422 });
     }
 
     const location = response.headers.get('location');

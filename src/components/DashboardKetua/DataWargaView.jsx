@@ -762,7 +762,7 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
     }
 
     if (!coordinates) {
-      showAlert('Koordinat Tidak Ditemukan', 'Tautan Maps harus memuat titik pin lokasi atau berupa tautan pendek Google Maps yang dapat dibuka.', 'warning');
+      showAlert('Koordinat Tidak Ditemukan', 'Tautan Maps harus memuat titik pin atau pusat tampilan peta.', 'warning');
       return;
     }
 
@@ -799,6 +799,7 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
         photos: HOUSE_CONDITION_PHOTOS,
         verificationQr,
         coordinates: `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`,
+        coordinateSource: coordinates.source,
         mapThumbnail: mapThumbnail.href,
         date: now.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
         time: now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }),
@@ -1331,7 +1332,7 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
           <form onSubmit={submitHousePrintRequest} className="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden">
             <div className="p-6 sm:p-8">
               <h3 className="text-xl font-black text-gray-900 mb-2">Tautan Lokasi Rumah</h3>
-              <p className="text-sm text-gray-600 mb-5">Tempel tautan Google Maps yang menandai lokasi rumah. Thumbnail peta dan koordinat pada stempel mengikuti titik dari tautan tersebut.</p>
+              <p className="text-sm text-gray-600 mb-5">Tempel tautan Google Maps yang menandai lokasi rumah. Koordinat pin dipakai jika tersedia; jika tidak, pusat peta menjadi patokan thumbnail dan stempel.</p>
               <label htmlFor="house-maps-link" className="block text-sm font-bold text-gray-700 mb-2">Link Google Maps <span className="text-red-500">*</span></label>
               <input
                 id="house-maps-link"
@@ -1425,7 +1426,7 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
                   <span className="house-print-stamp-content">
                     <div>{housePrint.warga.alamat || '-'}, RT.16 RW.04</div>
                     <div>Kelurahan Talangputri, Kecamatan Plaju, Kota Palembang</div>
-                    <div>Koordinat Lokasi: {housePrint.coordinates}</div>
+                    <div>{housePrint.coordinateSource === 'map-center' ? 'Pusat Peta' : 'Titik Lokasi'}: {housePrint.coordinates}</div>
                     <div>{housePrint.date} | {housePrint.time}</div>
                   </span>
                   <img className="house-print-map-preview" src={housePrint.mapThumbnail} alt={`Peta lokasi ${housePrint.coordinates}`} />
