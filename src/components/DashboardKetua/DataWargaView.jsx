@@ -25,6 +25,34 @@ const HOUSE_CONDITION_PHOTOS = [
   { field: 'foto_kamar_mandi', label: 'Foto Kamar Mandi' },
 ];
 
+const getMapCoordinates = (url) => {
+  const googleCoordinates = url.href.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+  const candidates = [
+    googleCoordinates ? `${googleCoordinates[1]},${googleCoordinates[2]}` : null,
+    url.searchParams.get('q'),
+    url.searchParams.get('query'),
+    url.searchParams.get('ll'),
+    url.searchParams.get('center'),
+    url.searchParams.get('mlat') && url.searchParams.get('mlon')
+      ? `${url.searchParams.get('mlat')},${url.searchParams.get('mlon')}`
+      : null,
+    url.href,
+  ];
+
+  for (const candidate of candidates) {
+    const match = candidate?.match(/(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)/);
+    if (!match) continue;
+
+    const latitude = Number(match[1]);
+    const longitude = Number(match[2]);
+    if (Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180) {
+      return { latitude, longitude };
+    }
+  }
+
+  return null;
+};
+
 const MARITAL_DOCUMENTS = {
   menikah: { field: 'dokumen_buku_nikah', label: 'Buku Nikah' },
   cerai_hidup: { field: 'dokumen_akta_cerai', label: 'Akta Cerai' },
@@ -328,7 +356,7 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
       if (!active) return;
       console.error('Foto dokumen kondisi rumah gagal dimuat:', error);
       setHousePrint(null);
-      showAlert('Gagal Menyiapkan Cetak', 'Salah satu foto atau tanda tangan tidak dapat dimuat. Periksa koneksi internet lalu coba lagi.', 'error');
+      showAlert('Gagal Menyiapkan Cetak', 'Salah satu foto, thumbnail peta, atau tanda tangan tidak dapat dimuat. Periksa koneksi internet lalu coba lagi.', 'error');
     });
 
     return () => {
@@ -720,11 +748,6 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
       return;
     }
 
-    if (!navigator.geolocation) {
-      showAlert('Lokasi Tidak Tersedia', 'Peramban ini tidak mendukung akses lokasi. Aktifkan lokasi pada perangkat untuk mencetak stempel foto.', 'error');
-      return;
-    }
-
     setHouseMapsLink('');
     setHousePrintRequest(warga);
   };
@@ -744,22 +767,20 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
       return;
     }
 
+    const coordinates = getMapCoordinates(mapsUrl);
+    if (!coordinates) {
+      showAlert('Koordinat Tidak Ditemukan', 'Tautan Maps harus memuat titik koordinat, misalnya https://maps.google.com/?q=-2.98,104.76.', 'warning');
+      return;
+    }
+
     const warga = housePrintRequest;
     setHousePrintRequest(null);
-    if (warga) void printHouseCondition(warga, mapsUrl.href);
+    if (warga) void printHouseCondition(warga, coordinates);
   };
 
-  const printHouseCondition = async (warga, mapsLink) => {
+  const printHouseCondition = async (warga, coordinates) => {
     setIsPreparingHousePrint(true);
     try {
-      const position = await new Promise((resolve, reject) => {
-        navigator.geolocation.getCurrentPosition(resolve, reject, {
-          enableHighAccuracy: true,
-          timeout: 15000,
-          maximumAge: 0,
-        });
-      });
-
       const token = warga.token_verifikasi_rumah;
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token || '')) {
         throw new Error('Token verifikasi tidak tersedia. Jalankan migrasi verifikasi foto rumah di Supabase, lalu muat ulang halaman.');
@@ -771,25 +792,26 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
         margin: 1,
         width: 180,
       });
+      const { latitude, longitude } = coordinates;
+      const mapThumbnail = new URL('https://staticmap.openstreetmap.de/staticmap.php');
+      mapThumbnail.searchParams.set('center', `${latitude},${longitude}`);
+      mapThumbnail.searchParams.set('zoom', '17');
+      mapThumbnail.searchParams.set('size', '240x180');
+      mapThumbnail.searchParams.set('maptype', 'mapnik');
+      mapThumbnail.searchParams.set('markers', `${latitude},${longitude},red-pushpin`);
       const now = new Date();
 
       setHousePrint({
         warga,
         photos: HOUSE_CONDITION_PHOTOS,
         verificationQr,
-        coordinates: `${position.coords.latitude.toFixed(6)}, ${position.coords.longitude.toFixed(6)}`,
-        mapsLink,
+        coordinates: `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`,
+        mapThumbnail: mapThumbnail.href,
         date: now.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
         time: now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }),
       });
     } catch (error) {
-      const message = error?.code === 1
-        ? 'Izin lokasi ditolak. Izinkan akses lokasi pada peramban, lalu coba lagi.'
-        : error?.code === 2
-          ? 'Lokasi perangkat tidak dapat ditentukan. Pastikan GPS aktif, lalu coba lagi.'
-          : error?.code === 3
-            ? 'Permintaan lokasi melewati batas waktu. Aktifkan GPS dan coba lagi.'
-            : error.message || 'Gagal menyiapkan dokumen foto rumah.';
+      const message = error.message || 'Gagal menyiapkan dokumen foto rumah.';
       showAlert('Gagal Menyiapkan Cetak', message, 'error');
     } finally {
       setIsPreparingHousePrint(false);
@@ -1316,7 +1338,7 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
           <form onSubmit={submitHousePrintRequest} className="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden">
             <div className="p-6 sm:p-8">
               <h3 className="text-xl font-black text-gray-900 mb-2">Tautan Lokasi Rumah</h3>
-              <p className="text-sm text-gray-600 mb-5">Tempel tautan Google Maps yang menandai lokasi rumah. Tautan dan koordinat GPS akan dicetak di dalam setiap foto.</p>
+              <p className="text-sm text-gray-600 mb-5">Tempel tautan Google Maps yang menandai lokasi rumah. Thumbnail peta dan koordinat pada stempel mengikuti titik dari tautan tersebut.</p>
               <label htmlFor="house-maps-link" className="block text-sm font-bold text-gray-700 mb-2">Link Google Maps <span className="text-red-500">*</span></label>
               <input
                 id="house-maps-link"
@@ -1391,7 +1413,7 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
             .house-print-photo { position: relative; width: fit-content; max-width: 186mm; margin: 0 auto; overflow: hidden; background: transparent; break-inside: avoid; }
             .house-print-photo > img { display: block; width: auto; height: auto; max-width: 186mm; max-height: 52mm; margin: 0 auto; object-fit: contain; background: transparent; }
             .house-print-stamp { position: absolute; right: 2mm; bottom: 1.5mm; display: flex; align-items: center; justify-content: flex-end; gap: 1mm; width: 145mm; max-width: calc(100% - 4mm); padding: 0.5mm; background: transparent; color: #fff; font-size: 5pt; line-height: 1.12; text-align: left; text-shadow: 0 0 0.8mm #000, 0 0 1.5mm #000; }
-            .house-print-map-preview { flex: 0 0 10mm; width: 10mm; height: 7.5mm; display: block; }
+            .house-print-map-preview { flex: 0 0 10mm; width: 10mm; height: 7.5mm; display: block; object-fit: cover; }
             .house-print-stamp-content { min-width: 0; flex: 1; text-align: left; }
             .house-print-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 8mm; margin-top: auto; padding-top: 5mm; break-inside: avoid; }
             .house-print-signature { width: 42mm; height: 24mm; object-fit: contain; }
@@ -1409,20 +1431,10 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
                   <span className="house-print-stamp-content">
                     <div>{housePrint.warga.alamat || '-'}, RT.16 RW.04</div>
                     <div>Kelurahan Talangputri, Kecamatan Plaju, Kota Palembang</div>
-                    <div>Koordinat GPS: {housePrint.coordinates}</div>
+                    <div>Koordinat Lokasi: {housePrint.coordinates}</div>
                     <div>{housePrint.date} | {housePrint.time}</div>
                   </span>
-                  <span className="house-print-map-preview" aria-hidden="true">
-                    <svg viewBox="0 0 72 54" fill="none" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M-3 43L20 27L42 34L75 11" stroke="#1f2937" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round"/>
-                      <path d="M-3 43L20 27L42 34L75 11" stroke="#d1d5db" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round"/>
-                      <path d="M8 -4L19 15L14 29M51 58L43 39L52 22" stroke="#1f2937" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round"/>
-                      <path d="M8 -4L19 15L14 29M51 58L43 39L52 22" stroke="#9ca3af" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
-                      <path d="M28 0L32 10M57 39L67 45" stroke="#6b7280" strokeWidth="3" strokeLinecap="round"/>
-                      <path d="M36 8C30.5 8 26 12.5 26 18C26 25.5 36 36 36 36C36 36 46 25.5 46 18C46 12.5 41.5 8 36 8Z" fill="#dc2626" stroke="#fff" strokeWidth="2"/>
-                      <circle cx="36" cy="18" r="3.5" fill="#fff"/>
-                    </svg>
-                  </span>
+                  <img className="house-print-map-preview" src={housePrint.mapThumbnail} alt={`Peta lokasi ${housePrint.coordinates}`} />
                 </figcaption>
               </figure>
             ))}
