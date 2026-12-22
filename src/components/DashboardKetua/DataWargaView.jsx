@@ -1402,10 +1402,10 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
                 <img src={housePrint.warga[field]} alt={label} />
                 <figcaption className="house-print-stamp">
                   <span className="house-print-stamp-content">
-                    <div>Alamat: {housePrint.warga.alamat || '-'}, RT.16 RW.04</div>
+                    <div>{housePrint.warga.alamat || '-'}, RT.16 RW.04</div>
                     <div>Kelurahan Talangputri, Kecamatan Plaju, Kota Palembang</div>
                     <div>Koordinat GPS: {housePrint.coordinates}</div>
-                    <div>{housePrint.date} | {housePrint.time} · <a href={housePrint.mapsLink} className="underline">Buka Maps</a></div>
+                    <div>{housePrint.date} | {housePrint.time}</div>
                   </span>
                   <span className="house-print-map-preview" aria-hidden="true">
                     <svg viewBox="0 0 72 54" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -1429,9 +1429,9 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
               <img className="house-print-signature" src="/ttd-guntur.png" alt="Tanda tangan Ketua RT.16" />
               <div><strong>GUNTUR BAYU JANTORO</strong></div>
             </div>
-            <div className="text-center">
+            <div className="flex flex-col items-center text-center">
               <img className="house-print-qr" src={housePrint.verificationQr} alt="QR verifikasi data warga" />
-              <div className="text-[8pt] font-bold">VERIFIKASI DOKUMEN INI</div>
+              <div className="mt-1 text-[6pt] font-bold text-center">VERIFIKASI DOKUMEN INI</div>
             </div>
           </footer>
         </main>
