@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import QRCode from 'qrcode';
 import { getSupabaseClient } from '../../lib/supabaseClient';
 
 // --- Konstanta Label Etnis (Sama dengan Laporan Triwulan) ---
@@ -262,6 +263,8 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
   const [deleteJenis, setDeleteJenis] = useState('pindah');
   const [deleteDate, setDeleteDate] = useState(new Date().toISOString().slice(0, 10));
   const [selectedWarga, setSelectedWarga] = useState(null);
+  const [housePrint, setHousePrint] = useState(null);
+  const [isPreparingHousePrint, setIsPreparingHousePrint] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [photoFiles, setPhotoFiles] = useState({});
   const [photoInfo, setPhotoInfo] = useState({});
@@ -279,6 +282,7 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
   // State Data Profiles (Untuk mengambil No. HP)
   const [profilesMap, setProfilesMap] = useState({});
   const [customFieldDefinitions, setCustomFieldDefinitions] = useState([]);
+  const housePrintRef = useRef(null);
 
   // ==========================================
   // 2. STATE MODAL ALERT PROFESIONAL
@@ -297,6 +301,29 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
   const closeAlert = () => {
     setAlertModal({ ...alertModal, isOpen: false });
   };
+
+  useEffect(() => {
+    if (!housePrint) return undefined;
+
+    let active = true;
+    const handleAfterPrint = () => setHousePrint(null);
+    window.addEventListener('afterprint', handleAfterPrint);
+
+    const images = Array.from(housePrintRef.current?.querySelectorAll('img') || []);
+    Promise.all(images.map((image) => image.decode())).then(() => {
+      if (active) window.print();
+    }).catch((error) => {
+      if (!active) return;
+      console.error('Foto dokumen kondisi rumah gagal dimuat:', error);
+      setHousePrint(null);
+      showAlert('Gagal Menyiapkan Cetak', 'Salah satu foto atau tanda tangan tidak dapat dimuat. Periksa koneksi internet lalu coba lagi.', 'error');
+    });
+
+    return () => {
+      active = false;
+      window.removeEventListener('afterprint', handleAfterPrint);
+    };
+  }, [housePrint]);
 
   // ==========================================
   // 3. FETCH PROFILES UNTUK NO HP
@@ -673,6 +700,73 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
   const openView = (warga) => { setPersonalFiles({}); setSelectedWarga({ ...warga, ...getKkDesilData(warga.no_kk) }); setShowModal({ ...showModal, view: true }); };
   const openDelete = (warga) => { setSelectedWarga(warga); setDeleteReason(''); setDeleteDate(new Date().toISOString().slice(0, 10)); setShowModal({ ...showModal, delete: true }); };
 
+  const printHouseCondition = async (warga) => {
+    const photos = [
+      { field: 'foto_rumah_depan', label: 'Foto Rumah Tampak Depan' },
+      { field: 'foto_ruang_tamu', label: 'Foto Ruang Tamu' },
+      { field: 'foto_kamar_mandi', label: 'Foto Kamar Mandi' },
+    ];
+    const missingPhotos = photos.filter(({ field }) => !warga[field]);
+    if (missingPhotos.length) {
+      showAlert('Foto Belum Lengkap', `Unggah terlebih dahulu: ${missingPhotos.map(({ label }) => label).join(', ')}.`, 'warning');
+      return;
+    }
+
+    if (!navigator.geolocation) {
+      showAlert('Lokasi Tidak Tersedia', 'Peramban ini tidak mendukung akses lokasi. Aktifkan lokasi pada perangkat untuk mencetak stempel foto.', 'error');
+      return;
+    }
+
+    setIsPreparingHousePrint(true);
+    try {
+      const position = await new Promise((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 15000,
+          maximumAge: 0,
+        });
+      });
+
+      const token = warga.token_verifikasi_rumah;
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token || '')) {
+        throw new Error('Token verifikasi tidak tersedia. Jalankan migrasi verifikasi foto rumah di Supabase, lalu muat ulang halaman.');
+      }
+
+      const verificationUrl = `${window.location.origin}/verifikasi-rumah/${encodeURIComponent(token)}`;
+      const verificationQr = await QRCode.toDataURL(verificationUrl, {
+        errorCorrectionLevel: 'M',
+        margin: 1,
+        width: 180,
+      });
+      const now = new Date();
+      const address = [
+        warga.alamat,
+        'RT.16 RW.04 Kelurahan Talangputri, Kecamatan Plaju, Kota Palembang',
+      ].filter(Boolean).join(', ');
+
+      setHousePrint({
+        warga,
+        photos,
+        verificationQr,
+        address,
+        coordinates: `${position.coords.latitude.toFixed(6)}, ${position.coords.longitude.toFixed(6)}`,
+        date: now.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
+        time: now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }),
+      });
+    } catch (error) {
+      const message = error?.code === 1
+        ? 'Izin lokasi ditolak. Izinkan akses lokasi pada peramban, lalu coba lagi.'
+        : error?.code === 2
+          ? 'Lokasi perangkat tidak dapat ditentukan. Pastikan GPS aktif, lalu coba lagi.'
+          : error?.code === 3
+            ? 'Permintaan lokasi melewati batas waktu. Aktifkan GPS dan coba lagi.'
+            : error.message || 'Gagal menyiapkan dokumen foto rumah.';
+      showAlert('Gagal Menyiapkan Cetak', message, 'error');
+    } finally {
+      setIsPreparingHousePrint(false);
+    }
+  };
+
   const openAdd = () => { 
     setFormData({ tanggal_masuk: new Date().toISOString().slice(0, 10) });
     setPhotoFiles({});
@@ -699,6 +793,7 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
     + Number(selectedWarga?.pengeluaran_tahunan || 0) / 12;
 
   return (
+    <>
     <div className="max-w-7xl mx-auto space-y-6 print:hidden">
       {/* HEADER */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -803,6 +898,7 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
                     <td className="py-3 px-5 text-center">
                       <div className="flex items-center justify-center gap-2">
                         <button onClick={() => openView(warga)} className="bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm">View</button>
+                        <button onClick={() => printHouseCondition(warga)} disabled={isPreparingHousePrint} className="bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm disabled:cursor-wait disabled:opacity-50">{isPreparingHousePrint ? 'Menyiapkan...' : 'Print Kondisi Rumah'}</button>
                         {tabWarga === 'aktif' && (
                           <>
                             <button onClick={() => openEdit(warga)} className="bg-amber-50 hover:bg-amber-500 text-amber-600 hover:text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm">Edit</button>
@@ -1224,5 +1320,58 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
       )}
 
     </div>
+    {housePrint && (
+      <div ref={housePrintRef} className="house-print-document hidden print:block">
+        <style>{`
+          @page { size: A4 portrait; margin: 0; }
+          @media screen { .house-print-document { display: none !important; } }
+          @media print {
+            html, body { margin: 0 !important; background: #fff !important; }
+            body * { visibility: hidden !important; }
+            .house-print-document, .house-print-document * { visibility: visible !important; }
+            .house-print-document { display: block !important; position: absolute; inset: 0; width: 100%; }
+            .house-print-page { box-sizing: border-box; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 8mm 12mm; display: flex; flex-direction: column; font-family: Arial, sans-serif; color: #111827; }
+            .house-print-title { margin: 0 0 4mm; text-align: center; font-size: 17pt; font-weight: 700; }
+            .house-print-photos { display: grid; gap: 2mm; }
+            .house-print-photo { position: relative; height: 66mm; margin: 0; overflow: hidden; background: #f3f4f6; break-inside: avoid; }
+            .house-print-photo img { width: 100%; height: 100%; object-fit: contain; }
+            .house-print-stamp { position: absolute; right: 0; bottom: 0; left: 0; padding: 2mm 3mm; background: rgb(0 0 0 / 72%); color: #fff; font-size: 8pt; line-height: 1.25; }
+            .house-print-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 8mm; margin-top: auto; padding-top: 5mm; break-inside: avoid; }
+            .house-print-signature { width: 42mm; height: 24mm; object-fit: contain; }
+            .house-print-signature-block { min-width: 55mm; text-align: center; }
+            .house-print-qr { width: 27mm; height: 27mm; object-fit: contain; }
+          }
+        `}</style>
+        <main className="house-print-page">
+          <h1 className="house-print-title">Foto Rumah a.n. {housePrint.warga.nama} (NIK: {housePrint.warga.nik})</h1>
+          <section className="house-print-photos">
+            {housePrint.photos.map(({ field, label }) => (
+              <figure className="house-print-photo" key={field}>
+                <img src={housePrint.warga[field]} alt={label} />
+                <figcaption className="house-print-stamp">
+                  <div><strong>{label}</strong></div>
+                  <div>Koordinat Maps: {housePrint.coordinates}</div>
+                  <div>Tanggal: {housePrint.date} | Waktu: {housePrint.time}</div>
+                  <div>Alamat: {housePrint.address}</div>
+                </figcaption>
+              </figure>
+            ))}
+          </section>
+          <footer className="house-print-footer">
+            <div className="house-print-signature-block">
+              <div>Mengetahui,</div>
+              <div>Ketua RT.16</div>
+              <img className="house-print-signature" src="/ttd-guntur.png" alt="Tanda tangan Ketua RT.16" />
+              <div><strong>GUNTUR BAYU JANTORO</strong></div>
+            </div>
+            <div className="text-center">
+              <img className="house-print-qr" src={housePrint.verificationQr} alt="QR verifikasi data warga" />
+              <div className="text-[8pt] font-bold">VERIFIKASI DOKUMEN INI</div>
+            </div>
+          </footer>
+        </main>
+      </div>
+    )}
+    </>
   );
 }
