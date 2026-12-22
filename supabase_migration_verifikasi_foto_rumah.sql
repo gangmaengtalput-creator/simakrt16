@@ -20,12 +20,14 @@ stable
 security definer
 set search_path = ''
 as $$
-  select pg_catalog.to_jsonb(w)
-    - 'token_verifikasi_rumah'
-    - 'password'
-    - 'password_hash'
-    - 'access_token'
-    - 'refresh_token'
+  select pg_catalog.jsonb_build_object(
+    'nik', w.nik,
+    'no_kk', w.no_kk,
+    'nama', w.nama,
+    'alamat', w.alamat,
+    'tempat_lahir', w.tempat_lahir,
+    'tgl_lahir', w.tgl_lahir
+  )
   from public.master_warga w
   where w.token_verifikasi_rumah = p_token
   limit 1;

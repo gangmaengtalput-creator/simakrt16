@@ -3,22 +3,15 @@ import { createSupabaseServerClient } from '../../../lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
-const LABELS = {
-  nik: 'NIK',
-  no_kk: 'Nomor Kartu Keluarga',
-  nama: 'Nama lengkap',
-  nama_ayah: 'Nama ayah',
-  nama_ibu: 'Nama ibu',
-  jenis_kelamin: 'Jenis kelamin',
-  tgl_lahir: 'Tanggal lahir',
-  status_kk: 'Status dalam keluarga',
-  status_warga: 'Status warga',
-  foto_rumah_depan: 'Foto rumah tampak depan',
-  foto_ruang_tamu: 'Foto ruang tamu',
-  foto_kamar_mandi: 'Foto kamar mandi',
-};
+const DETAILS = [
+  { key: 'nik', label: 'NIK' },
+  { key: 'no_kk', label: 'No. KK' },
+  { key: 'nama', label: 'Nama lengkap' },
+  { key: 'alamat', label: 'Alamat' },
+  { key: 'tempat_lahir', label: 'Tempat lahir' },
+  { key: 'tgl_lahir', label: 'Tanggal lahir' },
+];
 
-const formatLabel = (key) => LABELS[key] || key.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 const formatValue = (value) => {
   if (value == null || value === '') return '-';
   if (typeof value === 'boolean') return value ? 'Ya' : 'Tidak';
@@ -57,8 +50,6 @@ export default async function VerifikasiRumahPage({ params }) {
 
   if (!warga) notFound();
 
-  const details = Object.entries(warga).filter(([key]) => key !== 'token_verifikasi_rumah');
-
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 sm:py-12">
       <div className="mx-auto max-w-3xl">
@@ -68,17 +59,14 @@ export default async function VerifikasiRumahPage({ params }) {
             Dokumen terdaftar
           </div>
           <h1 className="text-2xl font-black sm:text-3xl">Verifikasi Data Warga</h1>
-          <p className="mt-2 text-sm text-emerald-50">Foto Rumah a.n. {warga.nama || '-'} (NIK: {warga.nik || '-'})</p>
+          <p className="mt-2 text-sm text-emerald-50">Diterbitkan oleh Ketua RT 16, GUNTUR BAYU JANTORO</p>
         </header>
 
         <section className="rounded-b-3xl border border-t-0 border-slate-200 bg-white p-6 shadow-xl sm:p-9">
           <h2 className="mb-2 text-lg font-black text-slate-900">Informasi Warga</h2>
           <dl>
-            {details.map(([key, value]) => <Detail key={key} label={formatLabel(key)} value={value} />)}
+            {DETAILS.map(({ key, label }) => <Detail key={key} label={label} value={warga[key]} />)}
           </dl>
-          <p className="mt-8 rounded-2xl bg-emerald-50 p-4 text-sm leading-relaxed text-emerald-900">
-            Informasi ini ditampilkan dari arsip data warga RT.16 menggunakan token verifikasi pada dokumen.
-          </p>
         </section>
       </div>
     </main>
