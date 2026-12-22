@@ -1385,9 +1385,9 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
             .house-print-photos { display: grid; gap: 1.5mm; }
             .house-print-photo { position: relative; width: fit-content; max-width: 186mm; margin: 0 auto; overflow: hidden; background: transparent; break-inside: avoid; }
             .house-print-photo > img { display: block; width: auto; height: auto; max-width: 186mm; max-height: 52mm; margin: 0 auto; object-fit: contain; background: transparent; }
-            .house-print-stamp { position: absolute; right: 2mm; bottom: 1.5mm; display: flex; align-items: center; justify-content: flex-end; gap: 1mm; width: 145mm; max-width: calc(100% - 4mm); padding: 0.5mm; background: transparent; color: #fff; font-size: 5pt; line-height: 1.12; text-align: right; text-shadow: 0 0 0.8mm #000, 0 0 1.5mm #000; }
+            .house-print-stamp { position: absolute; right: 2mm; bottom: 1.5mm; display: flex; align-items: center; justify-content: flex-end; gap: 1mm; width: 145mm; max-width: calc(100% - 4mm); padding: 0.5mm; background: transparent; color: #fff; font-size: 5pt; line-height: 1.12; text-align: left; text-shadow: 0 0 0.8mm #000, 0 0 1.5mm #000; }
             .house-print-map-preview { flex: 0 0 10mm; width: 10mm; height: 7.5mm; display: block; }
-            .house-print-stamp-content { min-width: 0; flex: 1; text-align: right; }
+            .house-print-stamp-content { min-width: 0; flex: 1; text-align: left; }
             .house-print-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 8mm; margin-top: auto; padding-top: 5mm; break-inside: avoid; }
             .house-print-signature { width: 42mm; height: 24mm; object-fit: contain; }
             .house-print-signature-block { min-width: 55mm; text-align: center; }
@@ -1402,7 +1402,6 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
                 <img src={housePrint.warga[field]} alt={label} />
                 <figcaption className="house-print-stamp">
                   <span className="house-print-stamp-content">
-                    <div>Nama Jalan: Jl. Kapten Robani Kadir Lrg. Maeng</div>
                     <div>Alamat: {housePrint.warga.alamat || '-'}, RT.16 RW.04</div>
                     <div>Kelurahan Talangputri, Kecamatan Plaju, Kota Palembang</div>
                     <div>Koordinat GPS: {housePrint.coordinates}</div>
