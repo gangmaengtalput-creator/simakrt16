@@ -1382,12 +1382,12 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
             .house-print-document { display: block !important; position: absolute; inset: 0; width: 100%; background: transparent !important; }
             .house-print-page { box-sizing: border-box; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 8mm 12mm; display: flex; flex-direction: column; font-family: Arial, sans-serif; color: #111827; background: transparent !important; }
             .house-print-title { margin: 0 0 4mm; text-align: center; font-size: 17pt; font-weight: 700; }
-            .house-print-photos { display: grid; gap: 2mm; }
+            .house-print-photos { display: grid; gap: 1.5mm; }
             .house-print-photo { position: relative; width: fit-content; max-width: 186mm; margin: 0 auto; overflow: hidden; background: transparent; break-inside: avoid; }
-            .house-print-photo > img { display: block; width: auto; height: auto; max-width: 186mm; max-height: 74mm; margin: 0 auto; object-fit: contain; background: transparent; }
-            .house-print-stamp { position: absolute; left: 50%; bottom: 2mm; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; gap: 1.5mm; width: 145mm; max-width: calc(100% - 4mm); padding: 1mm; background: transparent; color: #fff; font-size: 6.5pt; line-height: 1.18; text-align: center; text-shadow: 0 0 0.8mm #000, 0 0 1.5mm #000; }
-            .house-print-map-preview { flex: 0 0 12mm; width: 12mm; height: 9mm; display: block; }
-            .house-print-stamp-content { min-width: 0; }
+            .house-print-photo > img { display: block; width: auto; height: auto; max-width: 186mm; max-height: 52mm; margin: 0 auto; object-fit: contain; background: transparent; }
+            .house-print-stamp { position: absolute; right: 2mm; bottom: 1.5mm; display: flex; align-items: center; justify-content: flex-end; gap: 1mm; width: 145mm; max-width: calc(100% - 4mm); padding: 0.5mm; background: transparent; color: #fff; font-size: 5pt; line-height: 1.12; text-align: right; text-shadow: 0 0 0.8mm #000, 0 0 1.5mm #000; }
+            .house-print-map-preview { flex: 0 0 10mm; width: 10mm; height: 7.5mm; display: block; }
+            .house-print-stamp-content { min-width: 0; flex: 1; text-align: right; }
             .house-print-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 8mm; margin-top: auto; padding-top: 5mm; break-inside: avoid; }
             .house-print-signature { width: 42mm; height: 24mm; object-fit: contain; }
             .house-print-signature-block { min-width: 55mm; text-align: center; }
@@ -1401,6 +1401,13 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
               <figure className="house-print-photo" key={field}>
                 <img src={housePrint.warga[field]} alt={label} />
                 <figcaption className="house-print-stamp">
+                  <span className="house-print-stamp-content">
+                    <div>Nama Jalan: Jl. Kapten Robani Kadir Lrg. Maeng</div>
+                    <div>Alamat: {housePrint.warga.alamat || '-'}, RT.16 RW.04</div>
+                    <div>Kelurahan Talangputri, Kecamatan Plaju, Kota Palembang</div>
+                    <div>Koordinat GPS: {housePrint.coordinates}</div>
+                    <div>{housePrint.date} | {housePrint.time} · <a href={housePrint.mapsLink} className="underline">Buka Maps</a></div>
+                  </span>
                   <span className="house-print-map-preview" aria-hidden="true">
                     <svg viewBox="0 0 72 54" fill="none" xmlns="http://www.w3.org/2000/svg">
                       <path d="M-3 43L20 27L42 34L75 11" stroke="#1f2937" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round"/>
@@ -1411,13 +1418,6 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
                       <path d="M36 8C30.5 8 26 12.5 26 18C26 25.5 36 36 36 36C36 36 46 25.5 46 18C46 12.5 41.5 8 36 8Z" fill="#dc2626" stroke="#fff" strokeWidth="2"/>
                       <circle cx="36" cy="18" r="3.5" fill="#fff"/>
                     </svg>
-                  </span>
-                  <span className="house-print-stamp-content">
-                    <div>Nama Jalan: Jl. Kapten Robani Kadir Lrg. Maeng</div>
-                    <div>Alamat: {housePrint.warga.alamat || '-'}, RT.16 RW.04</div>
-                    <div>Kelurahan Talangputri, Kecamatan Plaju, Kota Palembang</div>
-                    <div>Koordinat GPS: {housePrint.coordinates}</div>
-                    <div>{housePrint.date} | {housePrint.time} · <a href={housePrint.mapsLink} className="underline">Buka Maps</a></div>
                   </span>
                 </figcaption>
               </figure>
