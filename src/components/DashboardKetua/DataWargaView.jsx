@@ -1385,7 +1385,7 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
             .house-print-photos { display: grid; gap: 2mm; }
             .house-print-photo { position: relative; width: 186mm; height: 74mm; margin: 0 auto; overflow: hidden; background: transparent; break-inside: avoid; }
             .house-print-photo > img { display: block; width: 186mm; height: 74mm; margin: 0 auto; object-fit: contain; background: transparent; }
-            .house-print-stamp { position: absolute; left: 2mm; bottom: 2mm; display: flex; align-items: flex-start; gap: 1.2mm; max-width: 112mm; padding: 1.2mm 1.8mm; border-radius: 1mm; background: rgb(255 255 255 / 88%); color: #111827; font-size: 6.5pt; line-height: 1.18; box-shadow: 0 0 1mm rgb(0 0 0 / 20%); }
+            .house-print-stamp { position: absolute; left: 50%; bottom: 2mm; transform: translateX(-50%); display: flex; align-items: flex-start; justify-content: center; gap: 1.2mm; width: 112mm; max-width: calc(100% - 4mm); padding: 1mm 1.5mm; border-radius: 0; background: transparent; color: #111827; font-size: 6.5pt; line-height: 1.18; text-align: center; text-shadow: 0 0 1mm #fff, 0 0 1mm #fff; }
             .house-print-map-pin { flex: 0 0 3.5mm; width: 3.5mm; height: 3.5mm; margin-top: 0.2mm; display: inline-flex; align-items: center; justify-content: center; }
             .house-print-map-pin svg { width: 3.5mm; height: 3.5mm; display: block; }
             .house-print-stamp-content { min-width: 0; }
