@@ -19,6 +19,12 @@ const PERSONAL_DOCUMENTS = [
   { field: 'dokumen_kk', label: 'Kartu Keluarga', accept: 'image/*,application/pdf' },
 ];
 
+const HOUSE_CONDITION_PHOTOS = [
+  { field: 'foto_rumah_depan', label: 'Foto Rumah Tampak Depan' },
+  { field: 'foto_ruang_tamu', label: 'Foto Ruang Tamu' },
+  { field: 'foto_kamar_mandi', label: 'Foto Kamar Mandi' },
+];
+
 const MARITAL_DOCUMENTS = {
   menikah: { field: 'dokumen_buku_nikah', label: 'Buku Nikah' },
   cerai_hidup: { field: 'dokumen_akta_cerai', label: 'Akta Cerai' },
@@ -264,6 +270,8 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
   const [deleteDate, setDeleteDate] = useState(new Date().toISOString().slice(0, 10));
   const [selectedWarga, setSelectedWarga] = useState(null);
   const [housePrint, setHousePrint] = useState(null);
+  const [housePrintRequest, setHousePrintRequest] = useState(null);
+  const [houseMapsLink, setHouseMapsLink] = useState('');
   const [isPreparingHousePrint, setIsPreparingHousePrint] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [photoFiles, setPhotoFiles] = useState({});
@@ -700,13 +708,8 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
   const openView = (warga) => { setPersonalFiles({}); setSelectedWarga({ ...warga, ...getKkDesilData(warga.no_kk) }); setShowModal({ ...showModal, view: true }); };
   const openDelete = (warga) => { setSelectedWarga(warga); setDeleteReason(''); setDeleteDate(new Date().toISOString().slice(0, 10)); setShowModal({ ...showModal, delete: true }); };
 
-  const printHouseCondition = async (warga) => {
-    const photos = [
-      { field: 'foto_rumah_depan', label: 'Foto Rumah Tampak Depan' },
-      { field: 'foto_ruang_tamu', label: 'Foto Ruang Tamu' },
-      { field: 'foto_kamar_mandi', label: 'Foto Kamar Mandi' },
-    ];
-    const missingPhotos = photos.filter(({ field }) => !warga[field]);
+  const requestHousePrint = (warga) => {
+    const missingPhotos = HOUSE_CONDITION_PHOTOS.filter(({ field }) => !warga[field]);
     if (missingPhotos.length) {
       showAlert('Foto Belum Lengkap', `Unggah terlebih dahulu: ${missingPhotos.map(({ label }) => label).join(', ')}.`, 'warning');
       return;
@@ -717,6 +720,31 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
       return;
     }
 
+    setHouseMapsLink('');
+    setHousePrintRequest(warga);
+  };
+
+  const submitHousePrintRequest = (event) => {
+    event.preventDefault();
+    let mapsUrl;
+    try {
+      mapsUrl = new URL(houseMapsLink.trim());
+    } catch {
+      showAlert('Tautan Maps Tidak Valid', 'Masukkan tautan Google Maps yang valid, misalnya https://maps.google.com/?q=koordinat.', 'warning');
+      return;
+    }
+
+    if (!['http:', 'https:'].includes(mapsUrl.protocol) || mapsUrl.username || mapsUrl.password) {
+      showAlert('Tautan Maps Tidak Valid', 'Tautan Maps harus menggunakan alamat web HTTP atau HTTPS yang valid.', 'warning');
+      return;
+    }
+
+    const warga = housePrintRequest;
+    setHousePrintRequest(null);
+    if (warga) void printHouseCondition(warga, mapsUrl.href);
+  };
+
+  const printHouseCondition = async (warga, mapsLink) => {
     setIsPreparingHousePrint(true);
     try {
       const position = await new Promise((resolve, reject) => {
@@ -746,10 +774,11 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
 
       setHousePrint({
         warga,
-        photos,
+        photos: HOUSE_CONDITION_PHOTOS,
         verificationQr,
         address,
         coordinates: `${position.coords.latitude.toFixed(6)}, ${position.coords.longitude.toFixed(6)}`,
+        mapsLink,
         date: now.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
         time: now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }),
       });
@@ -898,7 +927,7 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
                     <td className="py-3 px-5 text-center">
                       <div className="flex items-center justify-center gap-2">
                         <button onClick={() => openView(warga)} className="bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm">View</button>
-                        <button onClick={() => printHouseCondition(warga)} disabled={isPreparingHousePrint} className="bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm disabled:cursor-wait disabled:opacity-50">{isPreparingHousePrint ? 'Menyiapkan...' : 'Print Kondisi Rumah'}</button>
+                        <button onClick={() => requestHousePrint(warga)} disabled={isPreparingHousePrint} className="bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm disabled:cursor-wait disabled:opacity-50">{isPreparingHousePrint ? 'Menyiapkan...' : 'Print Kondisi Rumah'}</button>
                         {tabWarga === 'aktif' && (
                           <>
                             <button onClick={() => openEdit(warga)} className="bg-amber-50 hover:bg-amber-500 text-amber-600 hover:text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm">Edit</button>
@@ -1282,6 +1311,32 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
       {/* ========================================== */}
       {/* MODAL GLOBAL ALERT PROFESIONAL             */}
       {/* ========================================== */}
+      {housePrintRequest && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <form onSubmit={submitHousePrintRequest} className="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden">
+            <div className="p-6 sm:p-8">
+              <h3 className="text-xl font-black text-gray-900 mb-2">Tautan Lokasi Rumah</h3>
+              <p className="text-sm text-gray-600 mb-5">Tempel tautan Google Maps yang menandai lokasi rumah. Tautan dan koordinat GPS akan dicetak di dalam setiap foto.</p>
+              <label htmlFor="house-maps-link" className="block text-sm font-bold text-gray-700 mb-2">Link Google Maps <span className="text-red-500">*</span></label>
+              <input
+                id="house-maps-link"
+                type="url"
+                required
+                maxLength={2048}
+                autoFocus
+                value={houseMapsLink}
+                onChange={(event) => setHouseMapsLink(event.target.value)}
+                placeholder="https://maps.google.com/?q=..."
+                className="w-full border border-gray-300 p-3 rounded-xl bg-gray-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none"
+              />
+            </div>
+            <div className="bg-gray-50 p-5 flex flex-col-reverse sm:flex-row justify-end gap-3 border-t">
+              <button type="button" onClick={() => setHousePrintRequest(null)} className="w-full sm:w-auto px-6 py-3 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-xl font-bold text-sm">Batal</button>
+              <button type="submit" className="w-full sm:w-auto px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm shadow-md">Lanjutkan Cetak</button>
+            </div>
+          </form>
+        </div>
+      )}
       {alertModal.isOpen && (
         <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-white rounded-3xl shadow-2xl max-w-sm w-full overflow-hidden transform transition-all animate-in zoom-in-95 duration-300">
@@ -1336,6 +1391,7 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
             .house-print-photo { position: relative; height: 66mm; margin: 0; overflow: hidden; background: #f3f4f6; break-inside: avoid; }
             .house-print-photo img { width: 100%; height: 100%; object-fit: contain; }
             .house-print-stamp { position: absolute; right: 0; bottom: 0; left: 0; padding: 2mm 3mm; background: rgb(0 0 0 / 72%); color: #fff; font-size: 8pt; line-height: 1.25; }
+            .house-print-stamp a { overflow-wrap: anywhere; }
             .house-print-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 8mm; margin-top: auto; padding-top: 5mm; break-inside: avoid; }
             .house-print-signature { width: 42mm; height: 24mm; object-fit: contain; }
             .house-print-signature-block { min-width: 55mm; text-align: center; }
@@ -1351,6 +1407,7 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
                 <figcaption className="house-print-stamp">
                   <div><strong>{label}</strong></div>
                   <div>Koordinat Maps: {housePrint.coordinates}</div>
+                  <div>Tautan Maps: <a href={housePrint.mapsLink} className="underline">{housePrint.mapsLink}</a></div>
                   <div>Tanggal: {housePrint.date} | Waktu: {housePrint.time}</div>
                   <div>Alamat: {housePrint.address}</div>
                 </figcaption>
