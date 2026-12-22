@@ -1406,16 +1406,17 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
             body * { visibility: hidden !important; }
             .house-print-document, .house-print-document * { visibility: visible !important; }
             .house-print-document { display: block !important; position: absolute; inset: 0; width: 100%; background: transparent !important; }
-            .house-print-page { box-sizing: border-box; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 8mm 12mm; display: flex; flex-direction: column; font-family: Arial, sans-serif; color: #111827; background: transparent !important; }
+            .house-print-page { box-sizing: border-box; width: 210mm; height: 297mm; margin: 0 auto; padding: 8mm 12mm; display: flex; flex-direction: column; font-family: Arial, sans-serif; color: #111827; background: transparent !important; }
             .house-print-title { margin: 0 0 4mm; text-align: center; font-size: 17pt; font-weight: 700; }
-            .house-print-photos { display: grid; gap: 1.5mm; }
+            .house-print-photos { display: grid; gap: 2mm; }
             .house-print-photo { position: relative; width: fit-content; max-width: 186mm; margin: 0 auto; overflow: hidden; background: transparent; break-inside: avoid; }
-            .house-print-photo > img { display: block; width: auto; height: auto; max-width: 186mm; max-height: 52mm; margin: 0 auto; object-fit: contain; background: transparent; }
-            .house-print-stamp { position: absolute; right: 2mm; bottom: 1.5mm; display: flex; align-items: center; justify-content: flex-end; gap: 1mm; width: 145mm; max-width: calc(100% - 4mm); padding: 0.5mm; background: transparent; color: #fff; font-size: 5pt; line-height: 1.12; text-align: left; text-shadow: 0 0 0.8mm #000, 0 0 1.5mm #000; }
-            .house-print-map-preview { position: relative; flex: 0 0 10mm; width: 10mm; height: 7.5mm; display: block; overflow: hidden; background: #e5e7eb; }
+            .house-print-photo > img { display: block; width: auto; height: auto; max-width: 186mm; max-height: 67mm; margin: 0 auto; object-fit: contain; background: transparent; }
+            .house-print-stamp { position: absolute; left: 2mm; right: 2mm; bottom: 1.5mm; display: flex; align-items: center; justify-content: flex-end; gap: 2mm; width: auto; max-width: none; padding: 1.5mm 2mm; background: rgba(0, 0, 0, 0.78); color: #fff; font-size: 7pt; line-height: 1.2; text-align: left; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .house-print-map-preview { position: relative; flex: 0 0 14mm; width: 14mm; height: 10.5mm; display: block; overflow: hidden; background: #e5e7eb; }
             .house-print-map-tile { position: absolute; width: ${HOUSE_MAP_TILE_SIZE_PX}px; height: ${HOUSE_MAP_TILE_SIZE_PX}px; max-width: none; }
             .house-print-map-marker { position: absolute; left: 50%; top: 50%; width: 2mm; height: 2mm; transform: translate(-50%, -50%); border: 0.5mm solid #fff; border-radius: 50%; background: #dc2626; box-shadow: 0 0 0.5mm #000; }
             .house-print-stamp-content { min-width: 0; flex: 1; text-align: left; }
+            .house-print-timestamp { margin-top: 0.5mm; font-size: 8pt; font-weight: 700; }
             .house-print-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 8mm; margin-top: auto; padding-top: 5mm; break-inside: avoid; }
             .house-print-signature { width: 42mm; height: 24mm; object-fit: contain; }
             .house-print-signature-block { min-width: 55mm; text-align: center; }
@@ -1436,7 +1437,7 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
                       {housePrint.coordinateSource === 'map-center' ? 'Pusat Peta' : 'Titik Lokasi'}: {housePrint.coordinates} ·{' '}
                       <a href="https://www.openstreetmap.org/copyright" className="underline">© OpenStreetMap contributors</a>
                     </div>
-                    <div>{housePrint.date} | {housePrint.time}</div>
+                    <div className="house-print-timestamp">Waktu cetak: {housePrint.date} | {housePrint.time}</div>
                   </span>
                   <span className="house-print-map-preview" aria-hidden="true">
                     {housePrint.mapThumbnail.tiles.map((tile) => (
