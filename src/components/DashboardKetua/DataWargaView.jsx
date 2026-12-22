@@ -766,18 +766,12 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
         margin: 1,
         width: 180,
       });
-      const mapsQr = await QRCode.toDataURL(mapsLink, {
-        errorCorrectionLevel: 'M',
-        margin: 1,
-        width: 120,
-      });
       const now = new Date();
 
       setHousePrint({
         warga,
         photos: HOUSE_CONDITION_PHOTOS,
         verificationQr,
-        mapsQr,
         coordinates: `${position.coords.latitude.toFixed(6)}, ${position.coords.longitude.toFixed(6)}`,
         mapsLink,
         date: now.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
@@ -1382,18 +1376,19 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
           @page { size: A4 portrait; margin: 0; }
           @media screen { .house-print-document { display: none !important; } }
           @media print {
-            html, body { margin: 0 !important; background: #fff !important; }
+            html, body { margin: 0 !important; background: transparent !important; }
             body * { visibility: hidden !important; }
             .house-print-document, .house-print-document * { visibility: visible !important; }
-            .house-print-document { display: block !important; position: absolute; inset: 0; width: 100%; }
-            .house-print-page { box-sizing: border-box; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 8mm 12mm; display: flex; flex-direction: column; font-family: Arial, sans-serif; color: #111827; }
+            .house-print-document { display: block !important; position: absolute; inset: 0; width: 100%; background: transparent !important; }
+            .house-print-page { box-sizing: border-box; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 8mm 12mm; display: flex; flex-direction: column; font-family: Arial, sans-serif; color: #111827; background: transparent !important; }
             .house-print-title { margin: 0 0 4mm; text-align: center; font-size: 17pt; font-weight: 700; }
             .house-print-photos { display: grid; gap: 2mm; }
-            .house-print-photo { position: relative; width: fit-content; max-width: 100%; max-height: 66mm; margin: 0 auto; overflow: hidden; background: #f3f4f6; break-inside: avoid; }
-            .house-print-photo img { display: block; width: auto; height: auto; max-width: 100%; max-height: 66mm; object-fit: contain; }
-            .house-print-stamp { position: absolute; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: space-between; gap: 2mm; padding: 1.5mm 2mm; background: rgb(0 0 0 / 72%); color: #fff; font-size: 7pt; line-height: 1.2; }
+            .house-print-photo { position: relative; width: 186mm; height: 74mm; margin: 0 auto; overflow: hidden; background: transparent; break-inside: avoid; }
+            .house-print-photo > img { display: block; width: 186mm; height: 74mm; margin: 0 auto; object-fit: contain; background: transparent; }
+            .house-print-stamp { position: absolute; left: 2mm; bottom: 2mm; display: flex; align-items: flex-start; gap: 1.2mm; max-width: 112mm; padding: 1.2mm 1.8mm; border-radius: 1mm; background: rgb(255 255 255 / 88%); color: #111827; font-size: 6.5pt; line-height: 1.18; box-shadow: 0 0 1mm rgb(0 0 0 / 20%); }
+            .house-print-map-pin { flex: 0 0 3.5mm; width: 3.5mm; height: 3.5mm; margin-top: 0.2mm; display: inline-flex; align-items: center; justify-content: center; }
+            .house-print-map-pin svg { width: 3.5mm; height: 3.5mm; display: block; }
             .house-print-stamp-content { min-width: 0; }
-            .house-print-map-qr { flex: 0 0 11mm; width: 11mm; height: 11mm; object-fit: contain; background: #fff; }
             .house-print-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 8mm; margin-top: auto; padding-top: 5mm; break-inside: avoid; }
             .house-print-signature { width: 42mm; height: 24mm; object-fit: contain; }
             .house-print-signature-block { min-width: 55mm; text-align: center; }
@@ -1407,12 +1402,19 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
               <figure className="house-print-photo" key={field}>
                 <img src={housePrint.warga[field]} alt={label} />
                 <figcaption className="house-print-stamp">
-                  <div className="house-print-stamp-content">
-                    <div><strong>{label}</strong></div>
+                  <span className="house-print-map-pin" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M12 22C12 22 19 14.6 19 9.2C19 5.23 15.866 2 12 2C8.134 2 5 5.23 5 9.2C5 14.6 12 22 12 22Z" fill="#dc2626"/>
+                      <circle cx="12" cy="9" r="3" fill="#fff"/>
+                    </svg>
+                  </span>
+                  <span className="house-print-stamp-content">
+                    <div>Nama Jalan: Jl. Kapten Robani Kadir Lrg. Maeng</div>
+                    <div>Alamat: {housePrint.warga.alamat || '-'}, RT.16 RW.04</div>
+                    <div>Kelurahan Talangputri, Kecamatan Plaju, Kota Palembang</div>
                     <div>Koordinat GPS: {housePrint.coordinates}</div>
                     <div>{housePrint.date} | {housePrint.time} · <a href={housePrint.mapsLink} className="underline">Buka Maps</a></div>
-                  </div>
-                  <img className="house-print-map-qr" src={housePrint.mapsQr} alt={`QR lokasi ${label}`} />
+                  </span>
                 </figcaption>
               </figure>
             ))}
