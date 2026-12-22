@@ -799,7 +799,7 @@ export default function DataWargaView({ setActiveView, dataWarga, fetchWarga }) 
         verificationQr,
         coordinates: `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`,
         coordinateSource: coordinates.source,
-        mapThumbnail: mapThumbnail.href,
+        mapThumbnail,
         date: now.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
         time: now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }),
       });
